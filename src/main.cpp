@@ -35,7 +35,6 @@ constexpr uint8_t DHT22_DAT_PIN = 26;
 constexpr uint8_t IR_PIN_1 = 32;
 constexpr uint8_t IR_PIN_2 = 33;
 
-// TODO: move this?
 MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
 DHT dht(DHT22_DAT_PIN, DHT22);
 
@@ -58,7 +57,7 @@ boolean bmpAvailable = false;
 
 String lastUID = "";
 unsigned long lastSensorMillis = 0;
-const unsigned long SENSOR_INTERVAL = 2000; // 2 seconds FIXME: only for testing
+const unsigned long SENSOR_INTERVAL = 60000; // 2 seconds only for testing
 
 void setup()
 {
@@ -137,22 +136,29 @@ void loop()
     lastSensorMillis = millis();
 
     // BMP280
+    float bmpTemp = NAN;
+    float bmpPressure = NAN; // in Pa
+
     if (bmpAvailable) // FIXME: invert this logic
     {
+      bmpTemp = bmp.readTemperature();  // °C
+      bmpPressure = bmp.readPressure(); // Pa
+
       Serial.print(F("Temperature = "));
-      Serial.print(bmp.readTemperature());
+      Serial.print(bmpTemp);
       Serial.println(" *C");
 
       Serial.print(F("Pressure = "));
-      Serial.print(bmp.readPressure());
+      Serial.print(bmpPressure);
       Serial.println(" Pa");
 
       Serial.println();
     }
 
-    // DHT 22 TODO: Use this temperature
+    // DHT 22
     float temp = dht.readTemperature();
     float humidity = dht.readHumidity();
+
     Serial.print("Temp: ");
     Serial.print(temp);
     Serial.print(" C ");
@@ -165,6 +171,9 @@ void loop()
     int pin1Value = digitalRead(IR_PIN_1);
     int pin2Value = digitalRead(IR_PIN_2);
 
+    bool bottle1Present = (pin1Value == LOW); // LOW == Present
+    bool bottle2Present = (pin2Value == LOW);
+
     Serial.print("Bottle 1: ");
     Serial.print(pin1Value == LOW ? "Present, " : "Removed, ");
 
@@ -172,6 +181,42 @@ void loop()
     Serial.println(pin2Value == LOW ? "Present" : "Removed");
 
     Serial.println();
+
+    // Only send BMP values if the sensor is available and values are finite
+    // TODO: Send multiple values at once?
+    if (bmpAvailable && isfinite(bmpTemp) && isfinite(bmpPressure))
+    {
+      Blynk.virtualWrite(V1, bmpTemp);             // °C
+      float bmpPressure_hPa = bmpPressure / 100.0; // Pa -> hPa
+      Blynk.virtualWrite(V2, bmpPressure_hPa);     // hPa
+    }
+    else
+    {
+      Serial.println("BMP280 unavailable or invalid reading — not sending to Blynk");
+    }
+
+    // DHT readings: check for validity before sending
+    if (isfinite(temp))
+    {
+      Blynk.virtualWrite(V3, temp);
+    }
+    else
+    {
+      Serial.println("DHT temp invalid");
+    }
+
+    if (isfinite(humidity))
+    {
+      Blynk.virtualWrite(V4, humidity);
+    }
+    else
+    {
+      Serial.println("DHT humidity invalid");
+    }
+
+    // Bottle presence FIXME: this should be instant
+    Blynk.virtualWrite(V5, bottle1Present ? 1 : 0);
+    Blynk.virtualWrite(V6, bottle2Present ? 1 : 0);
   }
 
   if (!mfrc522.PICC_IsNewCardPresent())
