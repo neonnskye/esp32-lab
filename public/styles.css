@@ -3,6 +3,7 @@ html {
 }
 
 body {
+    /* Windows default */
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: #f1f5f9;
     height: 100vh;
