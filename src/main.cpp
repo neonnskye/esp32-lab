@@ -11,8 +11,11 @@
 #include <WiFiClientSecure.h>
 #include <FirebaseClient.h>
 #include <BlynkSimpleEsp32.h>
+#include <Wire.h>
 #include <SPI.h>
 #include <MFRC522.h>
+#include <Adafruit_BMP280.h>
+#include <DHT.h>
 
 // WiFi config
 const char *ssid = "Slt2657";
@@ -20,9 +23,20 @@ const char *pass = "Amrith@123";
 
 // ESP32 pins
 constexpr uint8_t LED_PIN = 2;
-constexpr uint8_t SDA_PIN = 21;
-constexpr uint8_t RST_PIN = 22;
-MFRC522 mfrc522(SDA_PIN, RST_PIN);
+constexpr uint8_t BMP_CS_PIN = 10;
+constexpr uint8_t BMP_MOSI_PIN = 11;
+constexpr uint8_t BMP_MISO_PIN = 12;
+constexpr uint8_t BMP_SCK_PIN = 13;
+constexpr uint8_t BMP_SDA_PIN = 16;
+constexpr uint8_t BMP_SCL_PIN = 17;
+constexpr uint8_t MFRC522_SDA_PIN = 21;
+constexpr uint8_t MFRC522_RST_PIN = 22;
+constexpr uint8_t DHT22_DAT_PIN = 26;
+constexpr uint8_t IR_PIN_1 = 32;
+constexpr uint8_t IR_PIN_2 = 33;
+
+MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
+DHT dht(DHT22_DAT_PIN, DHT22);
 
 // FirebaseClient
 void asyncCB(AsyncResult &aResult);
@@ -38,7 +52,25 @@ AsyncClient async_client(ssl_client);
 RealtimeDatabase Database;
 AsyncResult dbResult;
 
+Adafruit_BMP280 bmp;
+boolean bmpAvailable = false;
+
 String lastUID = "";
+
+// Polling config
+unsigned long lastWriteMillis = 0;
+const unsigned long WRITE_INTERVAL = 60000;
+unsigned long lastSensorMillis = 0;
+const unsigned long SENSOR_INTERVAL = 2000;
+
+// Sensor variables
+float bmpTemp = NAN;
+float bmpPressure = NAN;
+float temp = NAN;
+float humidity = NAN;
+int pin1Value = HIGH, pin2Value = HIGH;
+bool bottle1Present = false;
+bool bottle2Present = false;
 
 void setup()
 {
@@ -46,6 +78,8 @@ void setup()
   delay(100);
 
   pinMode(LED_PIN, OUTPUT);
+  pinMode(IR_PIN_1, INPUT);
+  pinMode(IR_PIN_2, INPUT);
 
   // Blynk
   Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
@@ -66,7 +100,33 @@ void setup()
   // MFRC522
   SPI.begin();
   mfrc522.PCD_Init();
-  Serial.println("MFRC522 ready");
+  Serial.println("MFRC522 ready"); // FIXME: what if MFRC522 not found
+
+  // BMP280
+  Wire.begin(BMP_SDA_PIN, BMP_SCL_PIN);
+  unsigned status;
+  status = bmp.begin(0x76);
+  if (!status)
+  {
+    Serial.println("BMP280 not found");
+    bmpAvailable = false;
+  }
+  else
+  {
+    Serial.println("BMP280 ready");
+    bmpAvailable = true;
+  }
+
+  /* Default settings from datasheet. */
+  bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,     /* Operating Mode. */
+                  Adafruit_BMP280::SAMPLING_X2,     /* Temp. oversampling */
+                  Adafruit_BMP280::SAMPLING_X16,    /* Pressure oversampling */
+                  Adafruit_BMP280::FILTER_X16,      /* Filtering. */
+                  Adafruit_BMP280::STANDBY_MS_500); /* Standby time. */
+
+  dht.begin(); // FIXME: what if DHT22 not found
+  delay(2000);
+  Serial.println("DHT22 ready");
 }
 
 void loop()
@@ -82,6 +142,121 @@ void loop()
 
   if (!app.ready())
     return;
+
+  // Periodic sensor reads
+  if (millis() - lastSensorMillis >= SENSOR_INTERVAL)
+  {
+    lastSensorMillis = millis();
+
+    // BMP280
+    if (bmpAvailable) // FIXME: invert this logic
+    {
+      bmpTemp = bmp.readTemperature();  // °C
+      bmpPressure = bmp.readPressure(); // Pa
+
+      Serial.print(F("Temperature = "));
+      Serial.print(bmpTemp);
+      Serial.println(" *C");
+
+      Serial.print(F("Pressure = "));
+      Serial.print(bmpPressure);
+      Serial.println(" Pa");
+
+      Serial.println();
+    }
+    else
+    {
+      bmpTemp = NAN;
+      bmpPressure = NAN;
+    }
+
+    // DHT 22
+    temp = dht.readTemperature();
+    humidity = dht.readHumidity();
+
+    Serial.print("Temp: ");
+    Serial.print(temp);
+    Serial.print(" C ");
+    Serial.print("Humidity: ");
+    Serial.print(humidity);
+    Serial.println(" % ");
+    Serial.println();
+
+    // TCRT5000
+    int newPin1Value = digitalRead(IR_PIN_1);
+    int newPin2Value = digitalRead(IR_PIN_2);
+
+    bool newBottle1Present = (newPin1Value == LOW); // LOW == Present
+    bool newBottle2Present = (newPin2Value == LOW);
+
+    // Bottle 1: send immediately if state changed
+    if (newBottle1Present != bottle1Present)
+    {
+      bottle1Present = newBottle1Present;
+      Blynk.virtualWrite(V5, bottle1Present ? 1 : 0); // instant send on change
+      Serial.print("Bottle 1 changed -> ");
+      Serial.println(bottle1Present ? "Present" : "Removed");
+    }
+    else
+    {
+      Serial.print("Bottle 1: ");
+      Serial.print(bottle1Present ? "Present, " : "Removed, ");
+    }
+
+    // Bottle 2: send immediately if state changed
+    if (newBottle2Present != bottle2Present)
+    {
+      bottle2Present = newBottle2Present;
+      Blynk.virtualWrite(V6, bottle2Present ? 1 : 0); // instant send on change
+      Serial.print("Bottle 2 changed -> ");
+      Serial.println(bottle2Present ? "Present" : "Removed");
+    }
+    else
+    {
+      Serial.print("Bottle 2: ");
+      Serial.println(bottle2Present ? "Present" : "Removed");
+    }
+
+    Serial.println();
+  }
+
+  // Periodic Blynk writes
+  if (millis() - lastWriteMillis >= WRITE_INTERVAL)
+  {
+    lastWriteMillis = millis();
+
+    // Only send BMP values if the sensor is available and values are finite
+    // TODO: Send multiple values at once?
+    if (bmpAvailable && isfinite(bmpTemp) && isfinite(bmpPressure))
+    {
+      Blynk.virtualWrite(V1, bmpTemp);             // °C
+      float bmpPressure_hPa = bmpPressure / 100.0; // Pa -> hPa
+      Blynk.virtualWrite(V2, bmpPressure_hPa);     // hPa
+    }
+    else
+    {
+      Serial.println("BMP280 unavailable or invalid reading — not sending to Blynk");
+    }
+
+    // DHT readings: check for validity before sending
+    if (isfinite(temp))
+    {
+      Blynk.virtualWrite(V3, temp);
+    }
+    else
+    {
+      Serial.println("DHT temp invalid");
+    }
+
+    if (isfinite(humidity))
+    {
+      Blynk.virtualWrite(V4, humidity);
+    }
+    else
+    {
+      Serial.println("DHT humidity invalid");
+    }
+  }
 
   if (!mfrc522.PICC_IsNewCardPresent())
   {
@@ -122,7 +297,7 @@ void loop()
   Database.get(async_client, path.c_str(), dbResult, false);
 
   mfrc522.PICC_HaltA();
-  delay(300); // small pause TODO: find optimal value for this
+  delay(300);
 }
 
 // These logs are too verbose

@@ -6,16 +6,26 @@
 - [ ] Security rules defined as public
 
 ### `./src/main.cpp`
-- [ ] Secrets hardcoded
+- [ ] Fix secrets hardcoded
 - [ ] SSL client skips certificate verification
+- [x] `SENSOR_INTERVAL` should be 15s for production
+- [ ] Missing logic for MFRC522, BMP280 modules not found
+- [ ] Invert `bmpAvailable` for readability
+- [x] Optimal `delay()` value for main loop
+- [x] Use DHT22 for temperature
+- [ ] Instant Blynk updates for crtical events (bottle removed, fire detected)
 
 ### `./public/app.js`
-- [ ] Secrets hardcoded
+- [ ] Fix secrets hardcoded
 - [ ] Anyone with the URL can grant/revoke access
 - [ ] `lastModifiedAt` timestamp defaults to Asia/Colombo
 
+### `./public/styles.css`
+- [ ] Fix `font-family` choice
+
 ## To-dos
-- [ ] Configure GitHub Actions at `./github`
-- [ ] Better logging for `./src/main.cpp` and `./public/app.js`
-- [ ] Optimal `delay()` value for `./src/main.cpp` main loop
-- [ ] Fix `font-family` choice in `./public/styles.css`
+- [ ] Better logging for firmware and backend
+- [ ] Better Blynk dashboard
+
+## Longterm
+- [ ] Might want to migrate to Fireabase fully
