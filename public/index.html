@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Access Control</title>
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <form id="accessForm" action="#">
+    <input type="text" id="uidInput" placeholder="UID">
+    <input type="text" id="nameInput" placeholder="Name">
+    <button type="button" id="grantBtn">Grant</button>
+    <button type="button" id="revokeBtn">Revoke</button>
+  </form>
+
+  <section class="users-section">
+    <table id="usersTable">
+      <thead>
+        <tr>
+          <th>UID</th>
+          <th>Name</th>
+          <th>isAuthorized</th>
+          <th>lastModifiedBy</th>
+          <th>lastModifiedAt</th>
+        </tr>
+      </thead>
+      <tbody id="usersTbody">
+        <!-- rows inserted dynamically -->
+      </tbody>
+    </table>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+
+</html>

@@ -25,6 +25,7 @@ void setup () {
 
   // Blynk
   Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+  Serial.println("Blynk connected");
 
   // MFRC522
   SPI.begin();
