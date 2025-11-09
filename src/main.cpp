@@ -80,6 +80,12 @@ void loop()
   Blynk.run(); // keep Blynk running
   app.loop();
 
+  // Handle any completed async DB result
+  if (dbResult.available())
+  {
+    processData(dbResult); // process the stored result
+  }
+
   if (!app.ready())
     return;
 
@@ -91,6 +97,7 @@ void loop()
 
   if (!mfrc522.PICC_ReadCardSerial())
   {
+    // lastUID = ""; // allow requery after card removal
     delay(50);
     return;
   }
@@ -114,11 +121,12 @@ void loop()
     lastUID = uidStr;
     Blynk.virtualWrite(V0, uidStr);
     Serial.println("Sent new UID to Blynk");
-
-    String path = "/users/" + uidStr;
-    Serial.printf("Querying RTDB path: %s\n", path.c_str());
-    Database.get(async_client, path.c_str(), dbResult, false);
   }
+
+  // Query Firebase anyway
+  String path = "/users/" + uidStr;
+  Serial.printf("Querying RTDB path: %s\n", path.c_str());
+  Database.get(async_client, path.c_str(), dbResult, false);
 
   mfrc522.PICC_HaltA();
   delay(300); // small pause
@@ -155,14 +163,20 @@ void processData(AsyncResult &aResult)
     if (payload.indexOf("\"isAuthorized\":true") != -1)
     {
       Serial.println("Access granted ✅");
-      digitalWrite(2, HIGH); // Turn LED ON
-      delay(500);
-      digitalWrite(2, LOW); // Turn LED OFF
+
+      // 🔆 Pure aesthetic
+      for (int i = 0; i < 2; i++)
+      {
+        digitalWrite(LED_PIN, HIGH);
+        delay(200);
+        digitalWrite(LED_PIN, LOW);
+        delay(150);
+      }
     }
     else
     {
       Serial.println("Access denied ❌");
-      digitalWrite(2, LOW); // Ensure LED is OFF
+      digitalWrite(LED_PIN, LOW); // Ensure LED is OFF
     }
   }
 }
