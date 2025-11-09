@@ -56,8 +56,21 @@ Adafruit_BMP280 bmp;
 boolean bmpAvailable = false;
 
 String lastUID = "";
+
+// Polling config
+unsigned long lastWriteMillis = 0;
+const unsigned long WRITE_INTERVAL = 60000;
 unsigned long lastSensorMillis = 0;
-const unsigned long SENSOR_INTERVAL = 60000; // 2 seconds only for testing
+const unsigned long SENSOR_INTERVAL = 2000;
+
+// Sensor variables
+float bmpTemp = NAN;
+float bmpPressure = NAN;
+float temp = NAN;
+float humidity = NAN;
+int pin1Value = HIGH, pin2Value = HIGH;
+bool bottle1Present = false;
+bool bottle2Present = false;
 
 void setup()
 {
@@ -130,15 +143,12 @@ void loop()
   if (!app.ready())
     return;
 
-  // Periodic sensor readings
+  // Periodic sensor reads
   if (millis() - lastSensorMillis >= SENSOR_INTERVAL)
   {
     lastSensorMillis = millis();
 
     // BMP280
-    float bmpTemp = NAN;
-    float bmpPressure = NAN; // in Pa
-
     if (bmpAvailable) // FIXME: invert this logic
     {
       bmpTemp = bmp.readTemperature();  // °C
@@ -154,10 +164,15 @@ void loop()
 
       Serial.println();
     }
+    else
+    {
+      bmpTemp = NAN;
+      bmpPressure = NAN;
+    }
 
     // DHT 22
-    float temp = dht.readTemperature();
-    float humidity = dht.readHumidity();
+    temp = dht.readTemperature();
+    humidity = dht.readHumidity();
 
     Serial.print("Temp: ");
     Serial.print(temp);
@@ -168,19 +183,47 @@ void loop()
     Serial.println();
 
     // TCRT5000
-    int pin1Value = digitalRead(IR_PIN_1);
-    int pin2Value = digitalRead(IR_PIN_2);
+    int newPin1Value = digitalRead(IR_PIN_1);
+    int newPin2Value = digitalRead(IR_PIN_2);
 
-    bool bottle1Present = (pin1Value == LOW); // LOW == Present
-    bool bottle2Present = (pin2Value == LOW);
+    bool newBottle1Present = (newPin1Value == LOW); // LOW == Present
+    bool newBottle2Present = (newPin2Value == LOW);
 
-    Serial.print("Bottle 1: ");
-    Serial.print(pin1Value == LOW ? "Present, " : "Removed, ");
+    // Bottle 1: send immediately if state changed
+    if (newBottle1Present != bottle1Present)
+    {
+      bottle1Present = newBottle1Present;
+      Blynk.virtualWrite(V5, bottle1Present ? 1 : 0); // instant send on change
+      Serial.print("Bottle 1 changed -> ");
+      Serial.println(bottle1Present ? "Present" : "Removed");
+    }
+    else
+    {
+      Serial.print("Bottle 1: ");
+      Serial.print(bottle1Present ? "Present, " : "Removed, ");
+    }
 
-    Serial.print("Bottle 2: ");
-    Serial.println(pin2Value == LOW ? "Present" : "Removed");
+    // Bottle 2: send immediately if state changed
+    if (newBottle2Present != bottle2Present)
+    {
+      bottle2Present = newBottle2Present;
+      Blynk.virtualWrite(V6, bottle2Present ? 1 : 0); // instant send on change
+      Serial.print("Bottle 2 changed -> ");
+      Serial.println(bottle2Present ? "Present" : "Removed");
+    }
+    else
+    {
+      Serial.print("Bottle 2: ");
+      Serial.println(bottle2Present ? "Present" : "Removed");
+    }
 
     Serial.println();
+  }
+
+  // Periodic Blynk writes
+  if (millis() - lastWriteMillis >= WRITE_INTERVAL)
+  {
+    lastWriteMillis = millis();
 
     // Only send BMP values if the sensor is available and values are finite
     // TODO: Send multiple values at once?
@@ -213,10 +256,6 @@ void loop()
     {
       Serial.println("DHT humidity invalid");
     }
-
-    // Bottle presence FIXME: this should be instant
-    Blynk.virtualWrite(V5, bottle1Present ? 1 : 0);
-    Blynk.virtualWrite(V6, bottle2Present ? 1 : 0);
   }
 
   if (!mfrc522.PICC_IsNewCardPresent())
