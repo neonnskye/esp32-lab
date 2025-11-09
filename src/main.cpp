@@ -31,16 +31,11 @@ void processData(AsyncResult &aResult);
 UserAuth user_auth("AIzaSyBeU5FmTkxyF8Qa3K9EiVD53PEDNF9VEVU", "theneonnofficial@gmail.com", "amrith123");
 
 FirebaseApp app;
-
-// Use SSL client for network communication
 WiFiClientSecure ssl_client;
-// Async client for non-blocking operations
 using AsyncClient = AsyncClientClass;
 AsyncClient async_client(ssl_client);
 
 RealtimeDatabase Database;
-
-// Optional proxy object for async mode without callback
 AsyncResult dbResult;
 
 String lastUID = "";
@@ -56,11 +51,10 @@ void setup()
   Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
   Serial.println("WiFi connected");
 
-  // Skip certificate verification
+  // Skip certificate verification FIXME: this is bad
   ssl_client.setInsecure();
 
-  // Set timeout for ESP32 core sdk v3.x.
-  // Used new timeout APIs instead
+  // Set timeout for ESP32 core sdk v3.x. (used latest timeout APIs)
   ssl_client.setTimeout(1000);
   ssl_client.setHandshakeTimeout(5);
 
@@ -83,7 +77,7 @@ void loop()
   // Handle any completed async DB result
   if (dbResult.available())
   {
-    processData(dbResult); // process the stored result
+    processData(dbResult);
   }
 
   if (!app.ready())
@@ -97,7 +91,6 @@ void loop()
 
   if (!mfrc522.PICC_ReadCardSerial())
   {
-    // lastUID = ""; // allow requery after card removal
     delay(50);
     return;
   }
@@ -123,15 +116,16 @@ void loop()
     Serial.println("Sent new UID to Blynk");
   }
 
-  // Query Firebase anyway
+  // Query Firebase for all UIDs
   String path = "/users/" + uidStr;
   Serial.printf("Querying RTDB path: %s\n", path.c_str());
   Database.get(async_client, path.c_str(), dbResult, false);
 
   mfrc522.PICC_HaltA();
-  delay(300); // small pause
+  delay(300); // small pause TODO: find optimal value for this
 }
 
+// These logs are too verbose
 void processData(AsyncResult &aResult)
 {
   // Exits when no result is available when calling from the loop.

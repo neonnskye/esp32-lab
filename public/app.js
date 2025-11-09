@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const d = new Date(iso);
             if (isNaN(d.getTime())) return iso;
-            // Use Intl to show timezone-aware localized string
+            // FIXME: Don't default to Asia/Colombo
             return d.toLocaleString(undefined, { timeZone: "Asia/Colombo" });
         } catch {
             return iso;
@@ -106,13 +106,6 @@ document.addEventListener("DOMContentLoaded", () => {
         usersTbody.innerHTML = ""; // clear
         const users = snapshot.val();
         if (!users) {
-            // no users
-            // const tr = document.createElement("tr");
-            // const td = document.createElement("td");
-            // td.colSpan = 5;
-            // td.textContent = "No users enrolled";
-            // tr.appendChild(td);
-            // usersTbody.appendChild(tr);
             return;
         }
 
