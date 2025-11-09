@@ -11,8 +11,10 @@
 #include <WiFiClientSecure.h>
 #include <FirebaseClient.h>
 #include <BlynkSimpleEsp32.h>
+#include <Wire.h>
 #include <SPI.h>
 #include <MFRC522.h>
+#include <Adafruit_BMP280.h>
 
 // WiFi config
 const char *ssid = "Slt2657";
@@ -20,9 +22,15 @@ const char *pass = "Amrith@123";
 
 // ESP32 pins
 constexpr uint8_t LED_PIN = 2;
-constexpr uint8_t SDA_PIN = 21;
-constexpr uint8_t RST_PIN = 22;
-MFRC522 mfrc522(SDA_PIN, RST_PIN);
+constexpr uint8_t BMP_CS_PIN = 10;
+constexpr uint8_t BMP_MOSI_PIN = 11;
+constexpr uint8_t BMP_MISO_PIN = 12;
+constexpr uint8_t BMP_SCK_PIN = 13;
+constexpr uint8_t BMP_SDA_PIN = 16;
+constexpr uint8_t BMP_SCL_PIN = 17;
+constexpr uint8_t MFRC522_SDA_PIN = 21;
+constexpr uint8_t MFRC522_RST_PIN = 22;
+MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
 
 // FirebaseClient
 void asyncCB(AsyncResult &aResult);
@@ -38,7 +46,12 @@ AsyncClient async_client(ssl_client);
 RealtimeDatabase Database;
 AsyncResult dbResult;
 
+Adafruit_BMP280 bmp;
+boolean bmpAvailable = false;
+
 String lastUID = "";
+unsigned long lastSensorMillis = 0;
+const unsigned long SENSOR_INTERVAL = 2000; // 2 seconds FIXME: only for testing
 
 void setup()
 {
@@ -66,7 +79,29 @@ void setup()
   // MFRC522
   SPI.begin();
   mfrc522.PCD_Init();
-  Serial.println("MFRC522 ready");
+  Serial.println("MFRC522 ready"); // FIXME: what if MFRC522 not found
+
+  // BMP280
+  Wire.begin(BMP_SDA_PIN, BMP_SCL_PIN);
+  unsigned status;
+  status = bmp.begin(0x76);
+  if (!status)
+  {
+    Serial.println("BMP280 not found");
+    bmpAvailable = false;
+  }
+  else
+  {
+    Serial.println("BMP280 ready");
+    bmpAvailable = true;
+  }
+
+  /* Default settings from datasheet. */
+  bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,     /* Operating Mode. */
+                  Adafruit_BMP280::SAMPLING_X2,     /* Temp. oversampling */
+                  Adafruit_BMP280::SAMPLING_X16,    /* Pressure oversampling */
+                  Adafruit_BMP280::FILTER_X16,      /* Filtering. */
+                  Adafruit_BMP280::STANDBY_MS_500); /* Standby time. */
 }
 
 void loop()
@@ -82,6 +117,25 @@ void loop()
 
   if (!app.ready())
     return;
+
+  // Periodic sensor readings
+  if (millis() - lastSensorMillis >= SENSOR_INTERVAL)
+  {
+    lastSensorMillis = millis();
+
+    if (bmpAvailable) // FIXME: invert this logic
+    {
+      Serial.print(F("Temperature = "));
+      Serial.print(bmp.readTemperature());
+      Serial.println(" *C");
+
+      Serial.print(F("Pressure = "));
+      Serial.print(bmp.readPressure());
+      Serial.println(" Pa");
+
+      Serial.println();
+    }
+  }
 
   if (!mfrc522.PICC_IsNewCardPresent())
   {
@@ -122,7 +176,7 @@ void loop()
   Database.get(async_client, path.c_str(), dbResult, false);
 
   mfrc522.PICC_HaltA();
-  delay(300); // small pause TODO: find optimal value for this
+  delay(300);
 }
 
 // These logs are too verbose
