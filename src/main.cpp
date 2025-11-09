@@ -32,6 +32,8 @@ constexpr uint8_t BMP_SCL_PIN = 17;
 constexpr uint8_t MFRC522_SDA_PIN = 21;
 constexpr uint8_t MFRC522_RST_PIN = 22;
 constexpr uint8_t DHT22_DAT_PIN = 26;
+constexpr uint8_t IR_PIN_1 = 32;
+constexpr uint8_t IR_PIN_2 = 33;
 
 // TODO: move this?
 MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
@@ -64,6 +66,8 @@ void setup()
   delay(100);
 
   pinMode(LED_PIN, OUTPUT);
+  pinMode(IR_PIN_1, INPUT);
+  pinMode(IR_PIN_2, INPUT);
 
   // Blynk
   Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
@@ -132,6 +136,7 @@ void loop()
   {
     lastSensorMillis = millis();
 
+    // BMP280
     if (bmpAvailable) // FIXME: invert this logic
     {
       Serial.print(F("Temperature = "));
@@ -145,7 +150,7 @@ void loop()
       Serial.println();
     }
 
-    // TODO: Use DHT22 temperature
+    // DHT 22 TODO: Use this temperature
     float temp = dht.readTemperature();
     float humidity = dht.readHumidity();
     Serial.print("Temp: ");
@@ -154,6 +159,19 @@ void loop()
     Serial.print("Humidity: ");
     Serial.print(humidity);
     Serial.println(" % ");
+    Serial.println();
+
+    // TCRT5000
+    int pin1Value = digitalRead(IR_PIN_1);
+    int pin2Value = digitalRead(IR_PIN_2);
+
+    Serial.print("Bottle 1: ");
+    Serial.print(pin1Value == LOW ? "Present, " : "Removed, ");
+
+    Serial.print("Bottle 2: ");
+    Serial.println(pin2Value == LOW ? "Present" : "Removed");
+
+    Serial.println();
   }
 
   if (!mfrc522.PICC_IsNewCardPresent())
