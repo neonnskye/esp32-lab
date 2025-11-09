@@ -15,6 +15,7 @@
 #include <SPI.h>
 #include <MFRC522.h>
 #include <Adafruit_BMP280.h>
+#include <DHT.h>
 
 // WiFi config
 const char *ssid = "Slt2657";
@@ -30,7 +31,11 @@ constexpr uint8_t BMP_SDA_PIN = 16;
 constexpr uint8_t BMP_SCL_PIN = 17;
 constexpr uint8_t MFRC522_SDA_PIN = 21;
 constexpr uint8_t MFRC522_RST_PIN = 22;
+constexpr uint8_t DHT22_DAT_PIN = 26;
+
+// TODO: move this?
 MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
+DHT dht(DHT22_DAT_PIN, DHT22);
 
 // FirebaseClient
 void asyncCB(AsyncResult &aResult);
@@ -102,6 +107,10 @@ void setup()
                   Adafruit_BMP280::SAMPLING_X16,    /* Pressure oversampling */
                   Adafruit_BMP280::FILTER_X16,      /* Filtering. */
                   Adafruit_BMP280::STANDBY_MS_500); /* Standby time. */
+
+  dht.begin(); // FIXME: what if DHT22 not found
+  delay(2000);
+  Serial.println("DHT22 ready");
 }
 
 void loop()
@@ -135,6 +144,16 @@ void loop()
 
       Serial.println();
     }
+
+    // TODO: Use DHT22 temperature
+    float temp = dht.readTemperature();
+    float humidity = dht.readHumidity();
+    Serial.print("Temp: ");
+    Serial.print(temp);
+    Serial.print(" C ");
+    Serial.print("Humidity: ");
+    Serial.print(humidity);
+    Serial.println(" % ");
   }
 
   if (!mfrc522.PICC_IsNewCardPresent())
