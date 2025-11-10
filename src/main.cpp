@@ -8,6 +8,7 @@
 #define ENABLE_DATABASE
 
 #include <WiFi.h>
+#include <WiFiManager.h>
 #include <WiFiClientSecure.h>
 #include <FirebaseClient.h>
 #include <BlynkSimpleEsp32.h>
@@ -16,10 +17,6 @@
 #include <MFRC522.h>
 #include <Adafruit_BMP280.h>
 #include <DHT.h>
-
-// WiFi config
-const char *ssid = "Slt2657";
-const char *pass = "Amrith@123";
 
 // ESP32 pins
 constexpr uint8_t LED_PIN = 2;
@@ -63,6 +60,9 @@ const unsigned long WRITE_INTERVAL = 60000;
 unsigned long lastSensorMillis = 0;
 const unsigned long SENSOR_INTERVAL = 2000;
 
+bool firstSensorRead = true;
+bool firstBlynkWrite = true;
+
 // Sensor variables
 float bmpTemp = NAN;
 float bmpPressure = NAN;
@@ -81,14 +81,27 @@ void setup()
   pinMode(IR_PIN_1, INPUT);
   pinMode(IR_PIN_2, INPUT);
 
-  // Blynk
-  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
-  Serial.println("WiFi connected");
+  // WiFiManager
+  // TODO: If Wi-Fi drops after first connect, we're fucked
+  WiFiManager wm;
+  // wm.resetSettings(); // uncomment for debugging
+  bool res = wm.autoConnect("Prometheus NodeMCU-32S");
 
-  // Skip certificate verification FIXME: this is bad
-  ssl_client.setInsecure();
+  if (!res)
+  {
+    Serial.println("Failed to connect (portal closed) — restarting...");
+    delay(3000);
+    ESP.restart();
+  }
 
-  // Set timeout for ESP32 core sdk v3.x. (used latest timeout APIs)
+  Serial.print("Connected to WiFi. IP: ");
+  Serial.println(WiFi.localIP());
+
+  // Now initialize Blynk
+  Blynk.begin(BLYNK_AUTH_TOKEN, WiFi.SSID().c_str(), WiFi.psk().c_str());
+
+  // Initialize Firebase
+  ssl_client.setInsecure(); // skips certificate verification FIXME: this is bad
   ssl_client.setTimeout(1000);
   ssl_client.setHandshakeTimeout(5);
 
@@ -144,8 +157,9 @@ void loop()
     return;
 
   // Periodic sensor reads
-  if (millis() - lastSensorMillis >= SENSOR_INTERVAL)
+  if (firstSensorRead || millis() - lastSensorMillis >= SENSOR_INTERVAL)
   {
+    firstSensorRead = false;
     lastSensorMillis = millis();
 
     // BMP280
@@ -194,6 +208,7 @@ void loop()
     {
       bottle1Present = newBottle1Present;
       Blynk.virtualWrite(V5, bottle1Present ? 1 : 0); // instant send on change
+      Serial.printf("Blynk: V5=%d\n", bottle1Present ? 1 : 0);
       Serial.print("Bottle 1 changed -> ");
       Serial.println(bottle1Present ? "Present" : "Removed");
     }
@@ -208,6 +223,7 @@ void loop()
     {
       bottle2Present = newBottle2Present;
       Blynk.virtualWrite(V6, bottle2Present ? 1 : 0); // instant send on change
+      Serial.printf("Blynk: V6=%d\n", bottle2Present ? 1 : 0);
       Serial.print("Bottle 2 changed -> ");
       Serial.println(bottle2Present ? "Present" : "Removed");
     }
@@ -221,8 +237,9 @@ void loop()
   }
 
   // Periodic Blynk writes
-  if (millis() - lastWriteMillis >= WRITE_INTERVAL)
+  if (firstBlynkWrite || millis() - lastWriteMillis >= WRITE_INTERVAL)
   {
+    firstBlynkWrite = false;
     lastWriteMillis = millis();
 
     // Only send BMP values if the sensor is available and values are finite
@@ -231,7 +248,9 @@ void loop()
     {
       Blynk.virtualWrite(V1, bmpTemp);             // °C
       float bmpPressure_hPa = bmpPressure / 100.0; // Pa -> hPa
-      Blynk.virtualWrite(V2, bmpPressure_hPa);     // hPa
+      Serial.printf("Blynk: V1=%.2f C\n", bmpTemp);
+      Blynk.virtualWrite(V2, bmpPressure_hPa); // hPa
+      Serial.printf("Blynk: V2=%.2f hPa\n", bmpPressure_hPa);
     }
     else
     {
@@ -242,6 +261,7 @@ void loop()
     if (isfinite(temp))
     {
       Blynk.virtualWrite(V3, temp);
+      Serial.printf("Blynk: V3=%.2f C\n", temp);
     }
     else
     {
@@ -251,6 +271,7 @@ void loop()
     if (isfinite(humidity))
     {
       Blynk.virtualWrite(V4, humidity);
+      Serial.printf("Blynk: V4=%.2f %%\n", humidity);
     }
     else
     {
@@ -318,8 +339,8 @@ void processData(AsyncResult &aResult)
 
   if (aResult.available())
   {
-    Firebase.printf("task: %s, payload: %s\n", aResult.uid().c_str(), aResult.c_str());
     String payload = aResult.c_str();
+    Firebase.printf("task: %s, payload: %s\n", aResult.uid().c_str(), payload.c_str());
 
     // Check for missing user
     if (payload == "null")

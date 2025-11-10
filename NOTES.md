@@ -13,7 +13,9 @@
 - [ ] Invert `bmpAvailable` for readability
 - [x] Optimal `delay()` value for main loop
 - [x] Use DHT22 for temperature
-- [ ] Instant Blynk updates for crtical events (bottle removed, fire detected)
+- [x] Instant Blynk updates for crtical events (bottle removed, fire detected)
+- [ ] If Wi-Fi disconnects after first connect, it doesn't reconnect
+- [ ] Bottle presence changing randomly - might be because IR sensors not present
 
 ### `./public/app.js`
 - [ ] Fix secrets hardcoded
