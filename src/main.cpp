@@ -64,13 +64,24 @@ bool firstSensorRead = true;
 bool firstBlynkWrite = true;
 
 // Sensor variables
-float bmpTemp = NAN;
-float bmpPressure = NAN;
-float temp = NAN;
-float humidity = NAN;
-int pin1Value = HIGH, pin2Value = HIGH;
+float bmp280Temp = NAN;
+float bmp280Pressure = NAN;
+float dht22temp = NAN;
+float dht22humidity = NAN;
+// int IR1Value = HIGH, IR2Value = HIGH; never used
 bool bottle1Present = false;
 bool bottle2Present = false;
+
+// Blynk pins
+const int V_UID = V0;
+const int V_BMP280_Temp = V1;
+const int V_BMP280_Pressure = V2;
+const int V_DHT22_Temp = V3;
+const int V_DHT22_Humidity = V4;
+const int V_Bottle1Present = V5;
+const int V_Bottle2Present = V6;
+const int V_MFRC522_Color = V7;
+const int V_MFRC522_Status = V8;
 
 void setup()
 {
@@ -165,50 +176,50 @@ void loop()
     // BMP280
     if (bmpAvailable) // FIXME: invert this logic
     {
-      bmpTemp = bmp.readTemperature();  // °C
-      bmpPressure = bmp.readPressure(); // Pa
+      bmp280Temp = bmp.readTemperature();  // °C
+      bmp280Pressure = bmp.readPressure(); // Pa
 
       Serial.print(F("Temperature = "));
-      Serial.print(bmpTemp);
+      Serial.print(bmp280Temp);
       Serial.println(" *C");
 
       Serial.print(F("Pressure = "));
-      Serial.print(bmpPressure);
+      Serial.print(bmp280Pressure);
       Serial.println(" Pa");
 
       Serial.println();
     }
     else
     {
-      bmpTemp = NAN;
-      bmpPressure = NAN;
+      bmp280Temp = NAN;
+      bmp280Pressure = NAN;
     }
 
     // DHT 22
-    temp = dht.readTemperature();
-    humidity = dht.readHumidity();
+    dht22temp = dht.readTemperature();
+    dht22humidity = dht.readHumidity();
 
     Serial.print("Temp: ");
-    Serial.print(temp);
+    Serial.print(dht22temp);
     Serial.print(" C ");
     Serial.print("Humidity: ");
-    Serial.print(humidity);
+    Serial.print(dht22humidity);
     Serial.println(" % ");
     Serial.println();
 
     // TCRT5000
-    int newPin1Value = digitalRead(IR_PIN_1);
-    int newPin2Value = digitalRead(IR_PIN_2);
+    int newIR1Value = digitalRead(IR_PIN_1);
+    int newIR2Value = digitalRead(IR_PIN_2);
 
-    bool newBottle1Present = (newPin1Value == LOW); // LOW == Present
-    bool newBottle2Present = (newPin2Value == LOW);
+    bool newBottle1Present = (newIR1Value == LOW); // LOW == Present
+    bool newBottle2Present = (newIR2Value == LOW);
 
     // Bottle 1: send immediately if state changed
     if (newBottle1Present != bottle1Present)
     {
       bottle1Present = newBottle1Present;
-      Blynk.virtualWrite(V5, bottle1Present ? 1 : 0); // instant send on change
-      Serial.printf("Blynk: V5=%d\n", bottle1Present ? 1 : 0);
+      Blynk.virtualWrite(V_Bottle1Present, bottle1Present ? 1 : 0); // instant send on change
+      Serial.printf("Blynk: V%d=%d\n", V_Bottle1Present, bottle1Present ? 1 : 0);
       Serial.print("Bottle 1 changed -> ");
       Serial.println(bottle1Present ? "Present" : "Removed");
     }
@@ -222,8 +233,8 @@ void loop()
     if (newBottle2Present != bottle2Present)
     {
       bottle2Present = newBottle2Present;
-      Blynk.virtualWrite(V6, bottle2Present ? 1 : 0); // instant send on change
-      Serial.printf("Blynk: V6=%d\n", bottle2Present ? 1 : 0);
+      Blynk.virtualWrite(V_Bottle2Present, bottle2Present ? 1 : 0); // instant send on change
+      Serial.printf("Blynk: V%d=%d\n", V_Bottle2Present, bottle2Present ? 1 : 0);
       Serial.print("Bottle 2 changed -> ");
       Serial.println(bottle2Present ? "Present" : "Removed");
     }
@@ -239,18 +250,25 @@ void loop()
   // Periodic Blynk writes
   if (firstBlynkWrite || millis() - lastWriteMillis >= WRITE_INTERVAL)
   {
+    if (firstBlynkWrite)
+    {
+      // Initialize UI once
+      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
+      Blynk.setProperty(V_MFRC522_Status, "label", "Standby"); // TODO: does not reflect actual MFRC22 status
+    }
+
     firstBlynkWrite = false;
     lastWriteMillis = millis();
 
     // Only send BMP values if the sensor is available and values are finite
     // TODO: Send multiple values at once?
-    if (bmpAvailable && isfinite(bmpTemp) && isfinite(bmpPressure))
+    if (bmpAvailable && isfinite(bmp280Temp) && isfinite(bmp280Pressure))
     {
-      Blynk.virtualWrite(V1, bmpTemp);             // °C
-      float bmpPressure_hPa = bmpPressure / 100.0; // Pa -> hPa
-      Serial.printf("Blynk: V1=%.2f C\n", bmpTemp);
-      Blynk.virtualWrite(V2, bmpPressure_hPa); // hPa
-      Serial.printf("Blynk: V2=%.2f hPa\n", bmpPressure_hPa);
+      Blynk.virtualWrite(V_BMP280_Temp, bmp280Temp);  // °C
+      float bmpPressure_hPa = bmp280Pressure / 100.0; // Pa -> hPa
+      Serial.printf("Blynk: V%d=%.2f C\n", V_BMP280_Temp, bmp280Temp);
+      Blynk.virtualWrite(V_BMP280_Pressure, bmpPressure_hPa); // hPa
+      Serial.printf("Blynk: V%d=%.2f hPa\n", V_BMP280_Pressure, bmpPressure_hPa);
     }
     else
     {
@@ -258,20 +276,20 @@ void loop()
     }
 
     // DHT readings: check for validity before sending
-    if (isfinite(temp))
+    if (isfinite(dht22temp))
     {
-      Blynk.virtualWrite(V3, temp);
-      Serial.printf("Blynk: V3=%.2f C\n", temp);
+      Blynk.virtualWrite(V_DHT22_Temp, dht22temp);
+      Serial.printf("Blynk: V%d=%.2f C\n", V_DHT22_Temp, dht22temp);
     }
     else
     {
       Serial.println("DHT temp invalid");
     }
 
-    if (isfinite(humidity))
+    if (isfinite(dht22humidity))
     {
-      Blynk.virtualWrite(V4, humidity);
-      Serial.printf("Blynk: V4=%.2f %%\n", humidity);
+      Blynk.virtualWrite(V_DHT22_Humidity, dht22humidity);
+      Serial.printf("Blynk: V%d=%.2f %%\n", V_DHT22_Humidity, dht22humidity);
     }
     else
     {
@@ -308,7 +326,7 @@ void loop()
   if (uidStr != lastUID)
   {
     lastUID = uidStr;
-    Blynk.virtualWrite(V0, uidStr);
+    Blynk.virtualWrite(V_UID, uidStr);
     Serial.println("Sent new UID to Blynk");
   }
 
@@ -361,12 +379,26 @@ void processData(AsyncResult &aResult)
         delay(200);
         digitalWrite(LED_PIN, LOW);
         delay(150);
+
+        // Update Blynk
+        Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
+        Blynk.setProperty(V_MFRC522_Status, "label", "Access Granted");
+        delay(500);
+        Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
+        Blynk.setProperty(V_MFRC522_Status, "label", "Standby");
       }
     }
     else
     {
       Serial.println("Access denied ❌");
       digitalWrite(LED_PIN, LOW); // Ensure LED is OFF
+
+      // Update Blynk
+      Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
+      Blynk.setProperty(V_MFRC522_Status, "label", "Access Denied");
+      delay(500);
+      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
+      Blynk.setProperty(V_MFRC522_Status, "label", "Standby");
     }
   }
 }

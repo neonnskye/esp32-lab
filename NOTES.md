@@ -15,7 +15,7 @@
 - [x] Use DHT22 for temperature
 - [x] Instant Blynk updates for crtical events (bottle removed, fire detected)
 - [ ] If Wi-Fi disconnects after first connect, it doesn't reconnect
-- [ ] Bottle presence changing randomly - might be because IR sensors not present
+- [ ] Blynk widget for RFID status only updates title (not value)
 
 ### `./public/app.js`
 - [ ] Fix secrets hardcoded
@@ -28,6 +28,8 @@
 ## To-dos
 - [ ] Better logging for firmware and backend
 - [ ] Better Blynk dashboard
+- [x] Update Blynk + sensor for RFID access events
+- [x] Make Blynk writes more readable (use pin variables)
 
 ## Longterm
 - [ ] Might want to migrate to Fireabase fully
