@@ -24,6 +24,7 @@ constexpr uint8_t BMP_CS_PIN = 10;
 constexpr uint8_t BMP_MOSI_PIN = 11;
 constexpr uint8_t BMP_MISO_PIN = 12;
 constexpr uint8_t BMP_SCK_PIN = 13;
+constexpr uint8_t BUZZER_PIN = 15;
 constexpr uint8_t BMP_SDA_PIN = 16;
 constexpr uint8_t BMP_SCL_PIN = 17;
 constexpr uint8_t MFRC522_SDA_PIN = 21;
@@ -89,6 +90,9 @@ void setup()
   delay(100);
 
   pinMode(LED_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW); // ensure buzzer is off
+
   pinMode(IR_PIN_1, INPUT);
   pinMode(IR_PIN_2, INPUT);
 
@@ -375,10 +379,16 @@ void processData(AsyncResult &aResult)
       // 🔆 Pure aesthetic
       for (int i = 0; i < 2; i++)
       {
+        // Blink LED
         digitalWrite(LED_PIN, HIGH);
         delay(200);
         digitalWrite(LED_PIN, LOW);
         delay(150);
+
+        // Sound buzzer
+        digitalWrite(BUZZER_PIN, HIGH);
+        delay(1000);
+        digitalWrite(BUZZER_PIN, LOW);
 
         // Update Blynk
         Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
