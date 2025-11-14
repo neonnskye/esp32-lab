@@ -32,6 +32,7 @@ constexpr uint8_t MFRC522_RST_PIN = 22;
 constexpr uint8_t DHT22_DAT_PIN = 26;
 constexpr uint8_t IR_PIN_1 = 32;
 constexpr uint8_t IR_PIN_2 = 33;
+constexpr uint8_t IR_PIN_3 = 25;
 
 MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
 DHT dht(DHT22_DAT_PIN, DHT22);
@@ -69,9 +70,9 @@ float bmp280Temp = NAN;
 float bmp280Pressure = NAN;
 float dht22temp = NAN;
 float dht22humidity = NAN;
-// int IR1Value = HIGH, IR2Value = HIGH; never used
 bool bottle1Present = false;
 bool bottle2Present = false;
+bool bottle3Present = false;
 
 // Blynk pins
 const int V_UID = V0;
@@ -83,6 +84,7 @@ const int V_Bottle1Present = V5;
 const int V_Bottle2Present = V6;
 const int V_MFRC522_Color = V7;
 const int V_MFRC522_Status = V8;
+const int V_Bottle3Present = V9;
 
 void setup()
 {
@@ -95,6 +97,7 @@ void setup()
 
   pinMode(IR_PIN_1, INPUT);
   pinMode(IR_PIN_2, INPUT);
+  pinMode(IR_PIN_3, INPUT);
 
   // WiFiManager
   // TODO: If Wi-Fi drops after first connect, we're fucked
@@ -214,9 +217,11 @@ void loop()
     // TCRT5000
     int newIR1Value = digitalRead(IR_PIN_1);
     int newIR2Value = digitalRead(IR_PIN_2);
+    int newIR3Value = digitalRead(IR_PIN_3);
 
     bool newBottle1Present = (newIR1Value == LOW); // LOW == Present
     bool newBottle2Present = (newIR2Value == LOW);
+    bool newBottle3Present = (newIR3Value == LOW);
 
     // Bottle 1: send immediately if state changed
     if (newBottle1Present != bottle1Present)
@@ -246,6 +251,21 @@ void loop()
     {
       Serial.print("Bottle 2: ");
       Serial.println(bottle2Present ? "Present" : "Removed");
+    }
+
+    // Bottle 3: send immediately if state changed
+    if (newBottle3Present != bottle3Present)
+    {
+      bottle3Present = newBottle3Present;
+      Blynk.virtualWrite(V_Bottle3Present, bottle3Present ? 1 : 0); // instant send on change
+      Serial.printf("Blynk: V%d=%d\n", V_Bottle3Present, bottle3Present ? 1 : 0);
+      Serial.print("Bottle 3 changed -> ");
+      Serial.println(bottle3Present ? "Present" : "Removed");
+    }
+    else
+    {
+      Serial.print("Bottle 3: ");
+      Serial.println(bottle3Present ? "Present" : "Removed");
     }
 
     Serial.println();
