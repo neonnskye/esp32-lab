@@ -33,6 +33,7 @@ constexpr uint8_t DHT22_DAT_PIN = 26;
 constexpr uint8_t IR_PIN_1 = 32;
 constexpr uint8_t IR_PIN_2 = 33;
 constexpr uint8_t IR_PIN_3 = 25;
+constexpr uint8_t SOL_PIN = 27;
 
 MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
 DHT dht(DHT22_DAT_PIN, DHT22);
@@ -93,11 +94,13 @@ void setup()
 
   pinMode(LED_PIN, OUTPUT);
   pinMode(BUZZER_PIN, OUTPUT);
-  digitalWrite(BUZZER_PIN, LOW); // ensure buzzer is off
-
   pinMode(IR_PIN_1, INPUT);
   pinMode(IR_PIN_2, INPUT);
   pinMode(IR_PIN_3, INPUT);
+  pinMode(SOL_PIN, OUTPUT);
+
+  digitalWrite(BUZZER_PIN, LOW); // ensure buzzer is off
+  digitalWrite(SOL_PIN, LOW);    // start unlocked
 
   // WiFiManager
   // FIXME: If Wi-Fi drops after first connect, we're fucked
@@ -413,6 +416,10 @@ void processData(AsyncResult &aResult)
       delay(1000);
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
       Blynk.virtualWrite(V_MFRC522_Status, "Standby");
+
+      digitalWrite(SOL_PIN, HIGH); // unlock
+      delay(2000);
+      digitalWrite(SOL_PIN, LOW); // lock
     }
     else
     {
