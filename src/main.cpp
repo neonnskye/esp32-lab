@@ -405,11 +405,6 @@ void processData(AsyncResult &aResult)
         digitalWrite(LED_PIN, LOW);
         delay(150);
 
-        // Sound buzzer
-        digitalWrite(BUZZER_PIN, HIGH);
-        delay(1000);
-        digitalWrite(BUZZER_PIN, LOW);
-
         // Update Blynk
         Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
         Blynk.setProperty(V_MFRC522_Status, "label", "Access Granted");
@@ -422,6 +417,11 @@ void processData(AsyncResult &aResult)
     {
       Serial.println("Access denied ❌");
       digitalWrite(LED_PIN, LOW); // Ensure LED is OFF
+
+      // Sound buzzer
+      digitalWrite(BUZZER_PIN, HIGH);
+      delay(2000);
+      digitalWrite(BUZZER_PIN, LOW);
 
       // Update Blynk
       Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
