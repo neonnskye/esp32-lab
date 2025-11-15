@@ -100,7 +100,7 @@ void setup()
   pinMode(IR_PIN_3, INPUT);
 
   // WiFiManager
-  // TODO: If Wi-Fi drops after first connect, we're fucked
+  // FIXME: If Wi-Fi drops after first connect, we're fucked
   WiFiManager wm;
   // wm.resetSettings(); // uncomment for debugging
   bool res = wm.autoConnect("Prometheus NodeMCU-32S");
@@ -131,7 +131,7 @@ void setup()
   // MFRC522
   SPI.begin();
   mfrc522.PCD_Init();
-  Serial.println("MFRC522 ready"); // FIXME: what if MFRC522 not found
+  Serial.println("MFRC522 ready");
 
   // BMP280
   Wire.begin(BMP_SDA_PIN, BMP_SCL_PIN);
@@ -155,7 +155,7 @@ void setup()
                   Adafruit_BMP280::FILTER_X16,      /* Filtering. */
                   Adafruit_BMP280::STANDBY_MS_500); /* Standby time. */
 
-  dht.begin(); // FIXME: what if DHT22 not found
+  dht.begin();
   delay(2000);
   Serial.println("DHT22 ready");
 }
@@ -278,7 +278,7 @@ void loop()
     {
       // Initialize UI once
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-      Blynk.setProperty(V_MFRC522_Status, "label", "Standby"); // TODO: does not reflect actual MFRC22 status
+      Blynk.setProperty(V_MFRC522_Status, "label", "Standby"); // does not reflect actual MFRC22 status
     }
 
     firstBlynkWrite = false;
