@@ -405,14 +405,14 @@ void processData(AsyncResult &aResult)
         delay(200);
         digitalWrite(LED_PIN, LOW);
         delay(150);
-
-        // Update Blynk
-        Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
-        Blynk.virtualWrite(V_MFRC522_Status, "Access Granted");
-        delay(1000);
-        Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-        Blynk.virtualWrite(V_MFRC522_Status, "Standby");
       }
+
+      // Update Blynk
+      Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
+      Blynk.virtualWrite(V_MFRC522_Status, "Access Granted");
+      delay(1000);
+      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
+      Blynk.virtualWrite(V_MFRC522_Status, "Standby");
     }
     else
     {
