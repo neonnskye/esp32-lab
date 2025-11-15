@@ -117,6 +117,7 @@ void setup()
 
   // Now initialize Blynk
   Blynk.begin(BLYNK_AUTH_TOKEN, WiFi.SSID().c_str(), WiFi.psk().c_str());
+  Blynk.virtualWrite(V_MFRC522_Color, 1); // LED must be turned on to change color
 
   // Initialize Firebase
   ssl_client.setInsecure(); // skips certificate verification FIXME: this is bad
@@ -276,9 +277,9 @@ void loop()
   {
     if (firstBlynkWrite)
     {
-      // Initialize UI once
+      // Set LED color and status
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-      Blynk.setProperty(V_MFRC522_Status, "label", "Standby"); // does not reflect actual MFRC22 status
+      Blynk.virtualWrite(V_MFRC522_Status, "Standby"); // does not reflect actual MFRC22 status
     }
 
     firstBlynkWrite = false;
@@ -407,10 +408,10 @@ void processData(AsyncResult &aResult)
 
         // Update Blynk
         Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
-        Blynk.setProperty(V_MFRC522_Status, "label", "Access Granted");
-        delay(500);
+        Blynk.virtualWrite(V_MFRC522_Status, "Access Granted");
+        delay(1000);
         Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-        Blynk.setProperty(V_MFRC522_Status, "label", "Standby");
+        Blynk.virtualWrite(V_MFRC522_Status, "Standby");
       }
     }
     else
@@ -425,10 +426,10 @@ void processData(AsyncResult &aResult)
 
       // Update Blynk
       Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
-      Blynk.setProperty(V_MFRC522_Status, "label", "Access Denied");
-      delay(500);
+      Blynk.virtualWrite(V_MFRC522_Status, "Access Denied");
+      delay(1000);
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-      Blynk.setProperty(V_MFRC522_Status, "label", "Standby");
+      Blynk.virtualWrite(V_MFRC522_Status, "Standby");
     }
   }
 }
