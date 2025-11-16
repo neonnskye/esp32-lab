@@ -290,7 +290,6 @@ void loop()
     lastWriteMillis = millis();
 
     // Only send BMP values if the sensor is available and values are finite
-    // TODO: Send multiple values at once?
     if (bmpAvailable && isfinite(bmp280Temp) && isfinite(bmp280Pressure))
     {
       Blynk.virtualWrite(V_BMP280_Temp, bmp280Temp);  // °C
@@ -393,6 +392,15 @@ void processData(AsyncResult &aResult)
     if (payload == "null")
     {
       Serial.println("User not found in RTDB!");
+
+      Blynk.setProperty(V_MFRC522_Color, "color", "#F4A620");
+      Blynk.virtualWrite(V_MFRC522_Status, "Not found");
+
+      delay(5000); // TODO: use millis()
+
+      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
+      Blynk.virtualWrite(V_MFRC522_Status, "Standby");
+
       return;
     }
 
@@ -415,7 +423,7 @@ void processData(AsyncResult &aResult)
       Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
       Blynk.virtualWrite(V_MFRC522_Status, "Granted");
 
-      delay(5000); // user has 5 seconds to unlock door TODO: find a better way?
+      delay(5000); // TODO: use millis()
 
       digitalWrite(SOL_PIN, HIGH); // lock
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
@@ -431,7 +439,7 @@ void processData(AsyncResult &aResult)
       Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
       Blynk.virtualWrite(V_MFRC522_Status, "Denied");
 
-      delay(5000); // buzzer sounds for 5 seconds TODO: use millis()
+      delay(5000); // TODO: use millis()
 
       digitalWrite(BUZZER_PIN, LOW);
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
