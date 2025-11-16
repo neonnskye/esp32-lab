@@ -66,6 +66,18 @@ const unsigned long SENSOR_INTERVAL = 2000;
 bool firstSensorRead = true;
 bool firstBlynkWrite = true;
 
+enum RFIDState
+{
+  RFID_STANDBY,
+  RFID_NOT_FOUND,
+  RFID_GRANTED,
+  RFID_DENIED
+};
+
+RFIDState rfidState = RFID_STANDBY;
+unsigned long rfidStateMillis = 0;
+const unsigned long RFID_STATE_DURATION = 5000; // state changes last 5 seconds in dashboard
+
 // Sensor variables
 float bmp280Temp = NAN;
 float bmp280Pressure = NAN;
@@ -170,14 +182,33 @@ void loop()
   Blynk.run(); // keep Blynk running
   app.loop();
 
+  if (!app.ready())
+    return;
+
   // Handle any completed async DB result
   if (dbResult.available())
   {
     processData(dbResult);
   }
 
-  if (!app.ready())
-    return;
+  if (rfidState != RFID_STANDBY && millis() - rfidStateMillis >= RFID_STATE_DURATION)
+  {
+    switch (rfidState)
+    {
+    case RFID_GRANTED:
+      digitalWrite(SOL_PIN, HIGH); // lock
+      break;
+    case RFID_DENIED:
+      digitalWrite(BUZZER_PIN, LOW);
+      break;
+    default:
+      break;
+    }
+
+    Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
+    Blynk.virtualWrite(V_MFRC522_Status, "Standby");
+    rfidState = RFID_STANDBY;
+  }
 
   // Periodic sensor reads
   if (firstSensorRead || millis() - lastSensorMillis >= SENSOR_INTERVAL)
@@ -396,11 +427,8 @@ void processData(AsyncResult &aResult)
       Blynk.setProperty(V_MFRC522_Color, "color", "#F4A620");
       Blynk.virtualWrite(V_MFRC522_Status, "Not found");
 
-      delay(5000); // TODO: use millis()
-
-      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-      Blynk.virtualWrite(V_MFRC522_Status, "Standby");
-
+      rfidState = RFID_NOT_FOUND;
+      rfidStateMillis = millis();
       return;
     }
 
@@ -423,11 +451,8 @@ void processData(AsyncResult &aResult)
       Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
       Blynk.virtualWrite(V_MFRC522_Status, "Granted");
 
-      delay(5000); // TODO: use millis()
-
-      digitalWrite(SOL_PIN, HIGH); // lock
-      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-      Blynk.virtualWrite(V_MFRC522_Status, "Standby");
+      rfidState = RFID_GRANTED;
+      rfidStateMillis = millis();
     }
     else
     {
@@ -439,11 +464,8 @@ void processData(AsyncResult &aResult)
       Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
       Blynk.virtualWrite(V_MFRC522_Status, "Denied");
 
-      delay(5000); // TODO: use millis()
-
-      digitalWrite(BUZZER_PIN, LOW);
-      Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
-      Blynk.virtualWrite(V_MFRC522_Status, "Standby");
+      rfidState = RFID_DENIED;
+      rfidStateMillis = millis();
     }
   }
 }
