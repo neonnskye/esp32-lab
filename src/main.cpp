@@ -100,7 +100,7 @@ void setup()
   pinMode(SOL_PIN, OUTPUT);
 
   digitalWrite(BUZZER_PIN, LOW); // ensure buzzer is off
-  digitalWrite(SOL_PIN, LOW);    // start unlocked
+  digitalWrite(SOL_PIN, HIGH);   // start locked (high = locked)
 
   // WiFiManager
   // FIXME: If Wi-Fi drops after first connect, we're fucked
@@ -417,9 +417,9 @@ void processData(AsyncResult &aResult)
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
       Blynk.virtualWrite(V_MFRC522_Status, "Standby");
 
-      digitalWrite(SOL_PIN, HIGH); // unlock
-      delay(2000);
-      digitalWrite(SOL_PIN, LOW); // lock
+      digitalWrite(SOL_PIN, LOW);  // unlock
+      delay(5000);                 // user has 5 seconds to unlock door (TODO: find a better way?)
+      digitalWrite(SOL_PIN, HIGH); // lock
     }
     else
     {
