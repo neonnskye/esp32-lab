@@ -76,7 +76,7 @@ enum RFIDState
 
 RFIDState rfidState = RFID_STANDBY;
 unsigned long rfidStateMillis = 0;
-const unsigned long RFID_STATE_DURATION = 5000; // state changes last 5 seconds in dashboard
+const unsigned long RFID_STATE_DURATION = 3000; // duration of dashboard state changes + lock/unlock states
 
 // Sensor variables
 float bmp280Temp = NAN;
@@ -428,6 +428,8 @@ void processData(AsyncResult &aResult)
     {
       Serial.println("User not found in RTDB!");
 
+      // Sound buzzer
+      digitalWrite(BUZZER_PIN, HIGH);
       Blynk.setProperty(V_MFRC522_Color, "color", "#F4A620");
       Blynk.virtualWrite(V_MFRC522_Status, "Not found");
 
@@ -461,8 +463,10 @@ void processData(AsyncResult &aResult)
       {
         // Blink LED
         digitalWrite(LED_PIN, HIGH);
+        digitalWrite(BUZZER_PIN, HIGH);
         delay(200);
         digitalWrite(LED_PIN, LOW);
+        digitalWrite(BUZZER_PIN, LOW);
         delay(150);
       }
 
