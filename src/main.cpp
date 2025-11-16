@@ -120,7 +120,8 @@ void setup()
 
   // Now initialize Blynk
   Blynk.begin(BLYNK_AUTH_TOKEN, WiFi.SSID().c_str(), WiFi.psk().c_str());
-  Blynk.virtualWrite(V_MFRC522_Color, 1); // LED must be turned on to change color
+  Blynk.virtualWrite(V_MFRC522_Color, 1);                 // LED must be turned on to change color
+  Blynk.setProperty(V_MFRC522_Status, "label", "Status"); // fixing TODO: clean this up
 
   // Initialize Firebase
   ssl_client.setInsecure(); // skips certificate verification FIXME: this is bad
@@ -410,16 +411,15 @@ void processData(AsyncResult &aResult)
         delay(150);
       }
 
-      // Update Blynk
+      digitalWrite(SOL_PIN, LOW); // unlock
       Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
-      Blynk.virtualWrite(V_MFRC522_Status, "Access Granted");
-      delay(1000);
+      Blynk.virtualWrite(V_MFRC522_Status, "Granted");
+
+      delay(5000); // user has 5 seconds to unlock door TODO: find a better way?
+
+      digitalWrite(SOL_PIN, HIGH); // lock
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
       Blynk.virtualWrite(V_MFRC522_Status, "Standby");
-
-      digitalWrite(SOL_PIN, LOW);  // unlock
-      delay(5000);                 // user has 5 seconds to unlock door (TODO: find a better way?)
-      digitalWrite(SOL_PIN, HIGH); // lock
     }
     else
     {
@@ -428,13 +428,12 @@ void processData(AsyncResult &aResult)
 
       // Sound buzzer
       digitalWrite(BUZZER_PIN, HIGH);
-      delay(2000);
-      digitalWrite(BUZZER_PIN, LOW);
-
-      // Update Blynk
       Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
-      Blynk.virtualWrite(V_MFRC522_Status, "Access Denied");
-      delay(1000);
+      Blynk.virtualWrite(V_MFRC522_Status, "Denied");
+
+      delay(5000); // buzzer sounds for 5 seconds TODO: use millis()
+
+      digitalWrite(BUZZER_PIN, LOW);
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
       Blynk.virtualWrite(V_MFRC522_Status, "Standby");
     }
