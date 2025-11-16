@@ -98,7 +98,6 @@ const int V_Bottle2Present = V6;
 const int V_MFRC522_Color = V7;
 const int V_MFRC522_Status = V8;
 const int V_Bottle3Present = V9;
-const int V_MFRC522_User = V10;
 
 void setup()
 {
@@ -194,13 +193,13 @@ void loop()
 
   if (rfidState != RFID_STANDBY && millis() - rfidStateMillis >= RFID_STATE_DURATION)
   {
-    switch (rfidState) // what to do AFTER 5 seconds (before handled in processData)
+    switch (rfidState)
     {
     case RFID_GRANTED:
-      digitalWrite(SOL_PIN, HIGH); // re-lock
+      digitalWrite(SOL_PIN, HIGH); // lock
       break;
     case RFID_DENIED:
-      digitalWrite(BUZZER_PIN, LOW); // silence buzzer
+      digitalWrite(BUZZER_PIN, LOW);
       break;
     default:
       break;
@@ -208,7 +207,6 @@ void loop()
 
     Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
     Blynk.virtualWrite(V_MFRC522_Status, "Standby");
-    Blynk.virtualWrite(V_MFRC522_User, "-");
     rfidState = RFID_STANDBY;
   }
 
@@ -317,7 +315,6 @@ void loop()
       // Set LED color and status
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
       Blynk.virtualWrite(V_MFRC522_Status, "Standby"); // does not reflect actual MFRC22 status
-      Blynk.virtualWrite(V_MFRC522_User, "-");
     }
 
     firstBlynkWrite = false;
@@ -401,8 +398,7 @@ void loop()
   delay(300);
 }
 
-// TODO: These logs are too verbose
-// TODO: Don't parse JSON by hand (use ArduinoJson)
+// These logs are too verbose
 void processData(AsyncResult &aResult)
 {
   // Exits when no result is available when calling from the loop.
@@ -436,25 +432,10 @@ void processData(AsyncResult &aResult)
       return;
     }
 
-    // Extract user name from payload
-    String userName = "-";
-    int nameIndex = payload.indexOf("\"name\":\"");
-    if (nameIndex != -1)
-    {
-      int nameStart = nameIndex + 8; // length of "\"name\":\""
-      int nameEnd = payload.indexOf("\"", nameStart);
-      if (nameEnd != -1)
-      {
-        userName = payload.substring(nameStart, nameEnd);
-      }
-    }
-
     // Parse for isAuthorized = true
     if (payload.indexOf("\"isAuthorized\":true") != -1)
     {
       Serial.println("Access granted ✅");
-      Serial.print("User: ");
-      Serial.println(userName);
 
       // 🔆 Pure aesthetic
       for (int i = 0; i < 2; i++)
@@ -469,7 +450,6 @@ void processData(AsyncResult &aResult)
       digitalWrite(SOL_PIN, LOW); // unlock
       Blynk.setProperty(V_MFRC522_Color, "color", "#24C48E");
       Blynk.virtualWrite(V_MFRC522_Status, "Granted");
-      Blynk.virtualWrite(V_MFRC522_User, userName);
 
       rfidState = RFID_GRANTED;
       rfidStateMillis = millis();
@@ -477,15 +457,12 @@ void processData(AsyncResult &aResult)
     else
     {
       Serial.println("Access denied ❌");
-      Serial.print("User: ");
-      Serial.println(userName);
       digitalWrite(LED_PIN, LOW); // Ensure LED is OFF
 
       // Sound buzzer
       digitalWrite(BUZZER_PIN, HIGH);
       Blynk.setProperty(V_MFRC522_Color, "color", "#E8202B");
       Blynk.virtualWrite(V_MFRC522_Status, "Denied");
-      Blynk.virtualWrite(V_MFRC522_User, userName);
 
       rfidState = RFID_DENIED;
       rfidStateMillis = millis();
