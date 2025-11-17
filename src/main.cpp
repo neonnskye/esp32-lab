@@ -17,13 +17,12 @@
 #include <MFRC522.h>
 #include <Adafruit_BMP280.h>
 #include <DHT.h>
+#include <HX711.h>
 
 // ESP32 pins
 constexpr uint8_t LED_PIN = 2;
-constexpr uint8_t BMP_CS_PIN = 10;
-constexpr uint8_t BMP_MOSI_PIN = 11;
-constexpr uint8_t BMP_MISO_PIN = 12;
-constexpr uint8_t BMP_SCK_PIN = 13;
+constexpr uint8_t HX711_SCK_PIN = 4;
+constexpr uint8_t HX711_DT_PIN = 5;
 constexpr uint8_t BUZZER_PIN = 15;
 constexpr uint8_t BMP_SDA_PIN = 16;
 constexpr uint8_t BMP_SCL_PIN = 17;
@@ -37,6 +36,7 @@ constexpr uint8_t SOL_PIN = 27;
 
 MFRC522 mfrc522(MFRC522_SDA_PIN, MFRC522_RST_PIN);
 DHT dht(DHT22_DAT_PIN, DHT22);
+HX711 scale;
 
 // FirebaseClient
 void asyncCB(AsyncResult &aResult);
@@ -173,9 +173,15 @@ void setup()
                   Adafruit_BMP280::FILTER_X16,      /* Filtering. */
                   Adafruit_BMP280::STANDBY_MS_500); /* Standby time. */
 
+  // DHT22
   dht.begin();
   delay(2000);
   Serial.println("DHT22 ready");
+
+  // HX711
+  scale.begin(HX711_DT_PIN, HX711_SCK_PIN);
+  scale.set_scale(-519.3); // calculated calibration value
+  scale.tare(20);          // FIXME: assumes empty scale on startup
 }
 
 void loop()
@@ -194,12 +200,13 @@ void loop()
 
   if (rfidState != RFID_STANDBY && millis() - rfidStateMillis >= RFID_STATE_DURATION)
   {
-    switch (rfidState) // what to do AFTER 5 seconds (before handled in processData)
+    switch (rfidState) // what to do after 3 seconds (before handled in processData)
     {
     case RFID_GRANTED:
       digitalWrite(SOL_PIN, HIGH); // re-lock
       break;
     case RFID_DENIED:
+    case RFID_NOT_FOUND:
       digitalWrite(BUZZER_PIN, LOW); // silence buzzer
       break;
     default:
@@ -240,7 +247,7 @@ void loop()
       bmp280Pressure = NAN;
     }
 
-    // DHT 22
+    // DHT22
     dht22temp = dht.readTemperature();
     dht22humidity = dht.readHumidity();
 
@@ -250,6 +257,16 @@ void loop()
     Serial.print("Humidity: ");
     Serial.print(dht22humidity);
     Serial.println(" % ");
+    Serial.println();
+
+    // HX711
+    long raw = scale.read_average(10);
+    float weight = scale.get_units(10);
+    Serial.print(F("Raw: "));
+    Serial.print(raw);
+    Serial.print(F("    Weight: "));
+    Serial.print(weight, 2);
+    Serial.println(F(" g"));
     Serial.println();
 
     // TCRT5000
