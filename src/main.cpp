@@ -283,8 +283,8 @@ void loop()
     Serial.println(F(" %"));
     Serial.println();
 
-    // Send weight to Blynk immediately if change >= 1 gram
-    if (isfinite(weight) && isfinite(hx711Level))
+    // Send weight to Blynk immediately if change >= 1 gram AND bottle 3 is present
+    if (bottle3Present && isfinite(weight) && isfinite(hx711Level))
     {
       if (!isfinite(lastSentWeight) || fabs(weight - lastSentWeight) >= 1.0)
       {
@@ -292,6 +292,11 @@ void loop()
         Blynk.virtualWrite(V_HX711_Level, hx711Level);
         Serial.printf("Blynk: V%d=%.2f %% (weight change detected: %.2f g)\n", V_HX711_Level, hx711Level, weight);
       }
+    }
+    else if (!bottle3Present)
+    {
+      // Reset last sent weight when bottle is removed
+      lastSentWeight = NAN;
     }
 
     // TCRT5000
