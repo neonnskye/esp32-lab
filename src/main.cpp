@@ -268,17 +268,6 @@ void loop()
     Serial.println(" % ");
     Serial.println();
 
-    // FIXME: notifications trigger every 1 minute (configure in Blynk)
-    if (dht22temp >= 27)
-    {
-      Blynk.logEvent("high_temperature_warning");
-    }
-
-    if (dht22humidity >= 60)
-    {
-      Blynk.logEvent("high_humidity_warning");
-    }
-
     // HX711
     long raw = scale.read_average(10);
     float weight = scale.get_units(10);
@@ -347,7 +336,7 @@ void loop()
     else
     {
       Serial.print("Bottle 2: ");
-      Serial.print(bottle2Present ? "Present" : "Removed");
+      Serial.print(bottle2Present ? "Present" : "Removed ");
     }
 
     // Bottle 3: send immediately if state changed
@@ -383,6 +372,18 @@ void loop()
       {
         Blynk.virtualWrite(V_HX711_Level, hx711Level);
         Serial.printf("Blynk: V%d=%.2f %% (initial)\n", V_HX711_Level, hx711Level);
+      }
+
+      if (dht22temp >= 25)
+      {
+        Blynk.logEvent("high_temperature_warning");
+        Serial.println("High temperature warning event logged");
+      }
+
+      if (dht22humidity >= 60)
+      {
+        Blynk.logEvent("high_humidity_warning");
+        Serial.println("High humidity warning event logged");
       }
     }
 
@@ -422,6 +423,19 @@ void loop()
     else
     {
       Serial.println("DHT humidity invalid");
+    }
+
+    // FIXME: notifications trigger every 1 minute (configure in Blynk)
+    if (dht22temp >= 25)
+    {
+      Blynk.logEvent("high_temperature_warning");
+      Serial.println("High temperature warning event logged");
+    }
+
+    if (dht22humidity >= 60)
+    {
+      Blynk.logEvent("high_humidity_warning");
+      Serial.println("High humidity warning event logged");
     }
   }
 
