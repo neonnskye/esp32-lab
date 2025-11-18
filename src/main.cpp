@@ -86,6 +86,11 @@ float dht22humidity = NAN;
 bool bottle1Present = false;
 bool bottle2Present = false;
 bool bottle3Present = false;
+float hx711Level = NAN;
+
+// Bottle config (demo)
+const int BOTTLE_MIN_WEIGHT = 215; // grams
+const int BOTTLE_MAX_WEIGHT = 540;
 
 // Blynk pins
 const int V_UID = V0;
@@ -99,6 +104,7 @@ const int V_MFRC522_Color = V7;
 const int V_MFRC522_Status = V8;
 const int V_Bottle3Present = V9;
 const int V_MFRC522_User = V10;
+const int V_HX711_Level = V11;
 
 void setup()
 {
@@ -262,11 +268,17 @@ void loop()
     // HX711
     long raw = scale.read_average(10);
     float weight = scale.get_units(10);
+    float levelPercent = ((weight - BOTTLE_MIN_WEIGHT) / (BOTTLE_MAX_WEIGHT - BOTTLE_MIN_WEIGHT)) * 100.0;
+    hx711Level = constrain(round(levelPercent), 0.0, 100.0);
+
     Serial.print(F("Raw: "));
     Serial.print(raw);
     Serial.print(F("    Weight: "));
     Serial.print(weight, 2);
     Serial.println(F(" g"));
+    Serial.print(F("    Level: "));
+    Serial.print(hx711Level, 2);
+    Serial.println(F(" %"));
     Serial.println();
 
     // TCRT5000
@@ -374,6 +386,17 @@ void loop()
     {
       Serial.println("DHT humidity invalid");
     }
+  }
+
+  // HX711 level
+  if (isfinite(hx711Level))
+  {
+    Blynk.virtualWrite(V_HX711_Level, hx711Level);
+    Serial.printf("Blynk: V%d=%.2f %%\n", V_HX711_Level, hx711Level);
+  }
+  else
+  {
+    Serial.println("HX711 level invalid");
   }
 
   if (!mfrc522.PICC_IsNewCardPresent())
