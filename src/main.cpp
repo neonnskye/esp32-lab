@@ -88,6 +88,8 @@ bool bottle2Present = false;
 bool bottle3Present = false;
 float hx711Level = NAN;
 
+float lastSentWeight = NAN; // last sent weight
+
 // Bottle config (demo)
 const int BOTTLE_MIN_WEIGHT = 215; // grams
 const int BOTTLE_MAX_WEIGHT = 540;
@@ -281,6 +283,17 @@ void loop()
     Serial.println(F(" %"));
     Serial.println();
 
+    // Send weight to Blynk immediately if change >= 1 gram
+    if (isfinite(weight) && isfinite(hx711Level))
+    {
+      if (!isfinite(lastSentWeight) || fabs(weight - lastSentWeight) >= 1.0)
+      {
+        lastSentWeight = weight;
+        Blynk.virtualWrite(V_HX711_Level, hx711Level);
+        Serial.printf("Blynk: V%d=%.2f %% (weight change detected: %.2f g)\n", V_HX711_Level, hx711Level, weight);
+      }
+    }
+
     // TCRT5000
     int newIR1Value = digitalRead(IR_PIN_1);
     int newIR2Value = digitalRead(IR_PIN_2);
@@ -386,17 +399,6 @@ void loop()
     {
       Serial.println("DHT humidity invalid");
     }
-  }
-
-  // HX711 level
-  if (isfinite(hx711Level))
-  {
-    Blynk.virtualWrite(V_HX711_Level, hx711Level);
-    Serial.printf("Blynk: V%d=%.2f %%\n", V_HX711_Level, hx711Level);
-  }
-  else
-  {
-    Serial.println("HX711 level invalid");
   }
 
   if (!mfrc522.PICC_IsNewCardPresent())
