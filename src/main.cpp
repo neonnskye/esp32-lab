@@ -272,13 +272,11 @@ void loop()
     if (dht22temp >= 27)
     {
       Blynk.logEvent("high_temperature_warning");
-      Serial.println("Blynk: High temperature warning");
     }
 
     if (dht22humidity >= 60)
     {
       Blynk.logEvent("high_humidity_warning");
-      Serial.println("Blynk: High humidity warning");
     }
 
     // HX711
