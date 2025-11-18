@@ -18,6 +18,7 @@
 #include <Adafruit_BMP280.h>
 #include <DHT.h>
 #include <HX711.h>
+#include <ArduinoJson.h>
 
 // ESP32 pins
 constexpr uint8_t LED_PIN = 2;
@@ -277,7 +278,7 @@ void loop()
     Serial.print(raw);
     Serial.print(F("    Weight: "));
     Serial.print(weight, 2);
-    Serial.println(F(" g"));
+    Serial.print(F(" g"));
     Serial.print(F("    Level: "));
     Serial.print(hx711Level, 2);
     Serial.println(F(" %"));
@@ -449,7 +450,6 @@ void loop()
 }
 
 // TODO: These logs are too verbose
-// TODO: Don't parse JSON by hand (use ArduinoJson)
 void processData(AsyncResult &aResult)
 {
   // Exits when no result is available when calling from the loop.
@@ -485,21 +485,24 @@ void processData(AsyncResult &aResult)
       return;
     }
 
-    // Extract user name from payload
-    String userName = "-";
-    int nameIndex = payload.indexOf("\"name\":\"");
-    if (nameIndex != -1)
+    // Parse JSON using ArduinoJson
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, payload);
+
+    if (error)
     {
-      int nameStart = nameIndex + 8; // length of "\"name\":\""
-      int nameEnd = payload.indexOf("\"", nameStart);
-      if (nameEnd != -1)
-      {
-        userName = payload.substring(nameStart, nameEnd);
-      }
+      Serial.print("JSON deserialization failed: ");
+      Serial.println(error.c_str());
+      return;
     }
 
-    // Parse for isAuthorized = true
-    if (payload.indexOf("\"isAuthorized\":true") != -1)
+    // Extract user name
+    String userName = doc["name"] | "-";
+
+    // Check authorization
+    bool isAuthorized = doc["isAuthorized"] | false;
+
+    if (isAuthorized)
     {
       Serial.println("Access granted ✅");
       Serial.print("User: ");
