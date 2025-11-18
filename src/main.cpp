@@ -268,6 +268,19 @@ void loop()
     Serial.println(" % ");
     Serial.println();
 
+    // FIXME: notifications trigger every 1 minute (configure in Blynk)
+    if (dht22temp >= 27)
+    {
+      Blynk.logEvent("high_temperature_warning");
+      Serial.println("Blynk: High temperature warning");
+    }
+
+    if (dht22humidity >= 60)
+    {
+      Blynk.logEvent("high_humidity_warning");
+      Serial.println("Blynk: High humidity warning");
+    }
+
     // HX711
     long raw = scale.read_average(10);
     float weight = scale.get_units(10);
@@ -336,7 +349,7 @@ void loop()
     else
     {
       Serial.print("Bottle 2: ");
-      Serial.println(bottle2Present ? "Present" : "Removed");
+      Serial.print(bottle2Present ? "Present" : "Removed");
     }
 
     // Bottle 3: send immediately if state changed
