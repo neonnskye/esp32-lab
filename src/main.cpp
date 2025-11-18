@@ -366,6 +366,13 @@ void loop()
       Blynk.setProperty(V_MFRC522_Color, "color", "#2BC6FA");
       Blynk.virtualWrite(V_MFRC522_Status, "Standby"); // does not reflect actual MFRC22 status
       Blynk.virtualWrite(V_MFRC522_User, "-");
+
+      // Send initial weight reading
+      if (isfinite(hx711Level))
+      {
+        Blynk.virtualWrite(V_HX711_Level, hx711Level);
+        Serial.printf("Blynk: V%d=%.2f %% (initial)\n", V_HX711_Level, hx711Level);
+      }
     }
 
     firstBlynkWrite = false;
